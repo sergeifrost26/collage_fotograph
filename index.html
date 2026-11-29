@@ -124,9 +124,10 @@ textarea{width:100%;font:inherit;color:var(--tx);background:#262d3c;border:1px s
   </section>
   <section id="sec-cell">
     <h2>Выбранная ячейка</h2>
-    <div class="row"><label for="zoom">Масштаб</label><input id="zoom" type="range" min="1" max="5" step="0.01" value="1"></div>
+    <div class="row"><label for="zoom">Масштаб</label><input id="zoom" type="range" min="0.2" max="5" step="0.01" value="1"></div>
     <div class="row"><button id="del">Убрать фото</button><button id="reset">Сбросить позицию</button></div>
-    <p class="hint">Тяните фото в ячейке, чтобы сдвинуть. Колесо мыши — масштаб. Shift + перетаскивание на другую ячейку — поменять фото местами.</p>
+    <div class="row"><button id="fitbtn">Вписать целиком</button></div>
+    <p class="hint">Тяните фото в ячейке, чтобы сдвинуть (если фото занимает всю ячейку, сначала увеличьте масштаб или нажмите «Вписать целиком»). Колесо мыши или ползунок — масштаб. Shift + перетаскивание на другую ячейку — поменять фото местами.</p>
   </section>
 </aside>
 <main><canvas id="cv" aria-label="Холст коллажа"></canvas></main>
@@ -171,7 +172,7 @@ function rr(r,rad){
 }
 function clampCell(c,r){
   const sc=Math.max(r.w/c.img.naturalWidth,r.h/c.img.naturalHeight)*c.z;
-  const mx=(c.img.naturalWidth*sc-r.w)/2,my=(c.img.naturalHeight*sc-r.h)/2;
+  const mx=Math.abs(c.img.naturalWidth*sc-r.w)/2,my=Math.abs(c.img.naturalHeight*sc-r.h)/2;
   c.ox=Math.max(-mx,Math.min(mx,c.ox));c.oy=Math.max(-my,Math.min(my,c.oy));
   return sc;
 }
@@ -255,7 +256,7 @@ cv.addEventListener('wheel',e=>{
   if(S.mode==='free')return;
   const i=hit(e);if(i<0||!S.cells[i])return;
   e.preventDefault();S.sel=i;
-  const c=S.cells[i];c.z=Math.max(1,Math.min(5,c.z*Math.exp(-e.deltaY*.001)));draw();
+  const c=S.cells[i];c.z=Math.max(.2,Math.min(5,c.z*Math.exp(-e.deltaY*.001)));draw();
 },{passive:false});
 
 /* files */
@@ -342,6 +343,7 @@ $('#rad').oninput=e=>{S.rad=+e.target.value;draw()};
 $('#bg').oninput=e=>{S.bg=e.target.value;draw()};
 $('#zoom').oninput=e=>{const c=S.cells[S.sel];if(c){c.z=+e.target.value;draw()}};
 $('#del').onclick=()=>{S.cells[S.sel]=null;draw()};
+$('#fitbtn').onclick=()=>{const c=S.cells[S.sel],r=rects()[S.sel];if(!c)return;const a=r.w/c.img.naturalWidth,b=r.h/c.img.naturalHeight;c.z=Math.min(a,b)/Math.max(a,b);c.ox=c.oy=0;draw()};
 $('#reset').onclick=()=>{const c=S.cells[S.sel];if(c){c.z=1;c.ox=c.oy=0;draw()}};
 
 function autoW(){
