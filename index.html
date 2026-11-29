@@ -21,7 +21,7 @@ const AUTHOR={
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 header h1{font-size:16px;margin:0;font-weight:650;flex:1}
 button,.btn{font:inherit;color:var(--tx);background:#262d3c;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
 button:hover,.btn:hover{border-color:var(--ac)}
@@ -31,8 +31,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-off
 aside{width:290px;flex:none;overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:14px}
 aside section{margin-bottom:18px}
 aside h2{font-size:13px;margin:0 0 8px;font-weight:650}
-main{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0e1016}
-canvas{display:block;box-shadow:0 8px 40px #0008;touch-action:none;cursor:grab}
+main{flex:1;min-width:0;min-height:0;display:flex;padding:24px;background:#0e1016;overflow:auto}
+canvas{display:block;margin:auto;flex:none;box-shadow:0 8px 40px #0008;touch-action:none;cursor:grab}
 #layouts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 #layouts button{aspect-ratio:1;padding:4px;position:relative}
 #layouts button.on{border-color:var(--ac);background:#2a3556}
@@ -57,6 +57,9 @@ button.on{border-color:var(--ac);background:#2a3556}
 textarea{width:100%;font:inherit;color:var(--tx);background:#262d3c;border:1px solid var(--line);border-radius:8px;padding:7px 10px;resize:vertical;margin-bottom:8px}
 input[type=number]{font:inherit;color:var(--tx);background:#262d3c;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
 .nf{display:flex;align-items:center;gap:6px;color:var(--mut)}
+.vzl{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:13px}
+.vzl input{width:120px;accent-color:var(--ac)}
+#cropdlg{max-width:min(780px,calc(100% - 32px))}
 .hint{color:var(--mut);font-size:12px;margin:8px 0 0}
 @media(max-width:760px){#app{flex-direction:column-reverse}aside{width:auto;max-height:46vh;border-right:0;border-top:1px solid var(--line)}main{padding:12px}}
 </style>
@@ -64,11 +67,16 @@ input[type=number]{font:inherit;color:var(--tx);background:#262d3c;border:1px so
 <body>
 <header>
   <h1>Редактор коллажей</h1>
+  <label class="vzl">Вид <input id="vz" type="range" min="25" max="400" step="5" value="100"><span id="vzv">100%</span><button id="vzfit">По окну</button></label>
   <button id="thanks"></button>
   <button id="png" class="pri">Скачать PNG</button>
   <button id="jpg">Скачать JPG</button>
 </header>
 <dialog id="dlg"><h2 id="dtitle"></h2><div id="dtext"></div><div class="row" style="margin:0;justify-content:flex-end"><a id="dgo" class="btn pri" target="_blank" rel="noopener" style="text-decoration:none">Перейти</a><button id="dclose">Закрыть</button></div></dialog>
+<dialog id="cropdlg"><h2>Кадрирование</h2>
+<canvas id="cc" style="display:block;max-width:100%;margin:0 auto 10px;touch-action:none;cursor:crosshair;box-shadow:none"></canvas>
+<p class="hint" style="margin-top:0">Тяните углы рамки или саму рамку. Всё, что снаружи, будет обрезано.</p>
+<div class="row" style="margin:0;justify-content:flex-end"><button id="cropreset">Сбросить</button><button id="cropcancel">Отмена</button><button id="cropok" class="pri">Применить</button></div></dialog>
 <div id="app">
 <aside>
   <section><div class="row" id="modes"><button id="mgrid" class="on">Сетка</button><button id="mfree">Свободно (внахлёст)</button></div></section>
@@ -85,6 +93,8 @@ input[type=number]{font:inherit;color:var(--tx);background:#262d3c;border:1px so
     <h2>Слои</h2>
     <div id="layers"></div>
         <div id="props-img" hidden>
+      <div class="row"><label for="izoom">Масштаб</label><input id="izoom" type="range" min="3" max="300" step="0.5" value="50"></div>
+      <div class="row"><button id="cropimg">Кадрировать…</button></div>
       <div class="row"><label for="ib">Рамка</label><input id="ib" type="range" min="0" max="60" value="0"></div>
       <div class="row"><label for="ish">Тень</label><input id="ish" type="checkbox" checked></div>
     </div>
@@ -97,7 +107,7 @@ input[type=number]{font:inherit;color:var(--tx);background:#262d3c;border:1px so
     <div id="props-text" hidden>
       <textarea id="ttext" rows="3" placeholder="Введите текст"></textarea>
       <div class="row"><label for="tfont">Шрифт</label><select id="tfont"></select></div>
-      <div class="row"><label for="tsize">Размер</label><input id="tsize" type="range" min="16" max="400" value="120"></div>
+      <div class="row"><label for="tsize">Размер</label><input id="tsize" type="range" min="16" max="800" value="120"></div>
       <div class="row"><label for="tcolor">Цвет</label><input id="tcolor" type="color" value="#222222"><button id="tb"><b>Ж</b></button><button id="ti"><i>К</i></button></div>
     </div>
     <p class="hint">Текст лежит поверх коллажа: тяните его, точка в углу меняет размер, кружок сверху поворачивает.</p>
@@ -122,7 +132,8 @@ input[type=number]{font:inherit;color:var(--tx);background:#262d3c;border:1px so
     <h2>Направляющие</h2>
     <div class="row"><input id="gpos" type="number" step="0.1" placeholder="позиция, px"><select id="gdir" style="width:auto"><option value="v">верт.</option><option value="h">гориз.</option></select><button id="gadd">＋</button></div>
     <div id="glist"></div>
-    <div class="row"><label style="width:auto;color:var(--tx)"><input type="checkbox" id="gsnap" checked> Прилипать к направляющим и краям</label></div>
+    <div class="row"><label style="width:auto;color:var(--tx)"><input type="checkbox" id="gsnap" checked> Прилипание (Alt — выключить на время)</label></div>
+    <p class="hint">Колесо мыши: масштаб фото или текста под курсором. Ctrl + колесо: масштаб всего вида. Пробел + перетаскивание (или средняя кнопка): двигать вид.</p>
   </section>
   <section>
     <h2>Формат</h2>
@@ -147,7 +158,7 @@ input[type=number]{font:inherit;color:var(--tx);background:#262d3c;border:1px so
     <h2>Выбранная ячейка</h2>
     <div class="row"><label for="zoom">Масштаб</label><input id="zoom" type="range" min="0.2" max="5" step="0.01" value="1"></div>
     <div class="row"><button id="del">Убрать фото</button><button id="reset">Сбросить позицию</button></div>
-    <div class="row"><button id="fitbtn">Вписать целиком</button></div>
+    <div class="row"><button id="fitbtn">Вписать целиком</button><button id="cropcell">Кадрировать…</button></div>
     <p class="hint">Тяните фото в ячейке, чтобы сдвинуть (если фото занимает всю ячейку, сначала увеличьте масштаб или нажмите «Вписать целиком»). Колесо мыши или ползунок — масштаб. Shift + перетаскивание на другую ячейку — поменять фото местами.</p>
   </section>
 </aside>
@@ -174,7 +185,7 @@ const GUIDES={'22×22':{fold:2563,m:47.3},'22×29':{fold:2563,m:47.2}};
 const RATIOS=[[1,'1:1'],[4/3,'4:3'],[3/4,'3:4'],[16/9,'16:9'],[9/16,'9:16']];
 let W=1600;const BASE=1600,$=s=>document.querySelector(s);
 const cv=$('#cv'),ctx=cv.getContext('2d');
-const S={layout:2,gap:12,rad:0,bg:'#ffffff',ratio:1,paper:null,showGuides:true,custom:[],guides:[],edit:false,snap:true,n:0,bgImg:null,mode:'grid',layers:[],ls:-1,sel:0,cells:[],imgs:[]};
+const S={layout:2,gap:12,rad:0,bg:'#ffffff',ratio:1,paper:null,showGuides:true,custom:[],guides:[],edit:false,snap:true,n:0,snapLines:[],vz:1,space:false,alt:false,bgImg:null,mode:'grid',layers:[],ls:-1,sel:0,cells:[],imgs:[]};
 
 const LAY=()=>S.layout===-1?S.custom:L[S.layout];
 function rects(){
@@ -195,8 +206,8 @@ function rr(r,rad){
   if(ctx.roundRect)ctx.roundRect(r.x,r.y,r.w,r.h,m);else ctx.rect(r.x,r.y,r.w,r.h);
 }
 function clampCell(c,r){
-  const sc=Math.max(r.w/c.img.naturalWidth,r.h/c.img.naturalHeight)*c.z;
-  const mx=Math.abs(c.img.naturalWidth*sc-r.w)/2,my=Math.abs(c.img.naturalHeight*sc-r.h)/2;
+  const[,,sw,sh]=srcOf(c),sc=Math.max(r.w/sw,r.h/sh)*c.z;
+  const mx=Math.abs(sw*sc-r.w)/2,my=Math.abs(sh*sc-r.h)/2;
   c.ox=Math.max(-mx,Math.min(mx,c.ox));c.oy=Math.max(-my,Math.min(my,c.oy));
   return sc;
 }
@@ -212,8 +223,8 @@ function draw(exp){
     const c=S.cells[i];
     ctx.save();rr(r,rad);ctx.clip();
     if(c){
-      const sc=clampCell(c,r),dw=c.img.naturalWidth*sc,dh=c.img.naturalHeight*sc;
-      ctx.drawImage(c.img,r.x+r.w/2-dw/2+c.ox,r.y+r.h/2-dh/2+c.oy,dw,dh);
+      const[sx,sy,sw,sh]=srcOf(c),sc=clampCell(c,r),dw=sw*sc,dh=sh*sc;
+      ctx.drawImage(c.img,sx,sy,sw,sh,r.x+r.w/2-dw/2+c.ox,r.y+r.h/2-dh/2+c.oy,dw,dh);
     }else if(!exp){
       ctx.fillStyle='#d5d9e2';ctx.fillRect(r.x,r.y,r.w,r.h);
       ctx.strokeStyle='#8d95a8';ctx.lineWidth=6;ctx.lineCap='round';
@@ -242,8 +253,9 @@ function drawGuides(){
 $('#gshow').onchange=e=>{S.showGuides=e.target.checked;draw()};
 function fit(){
   syncGuides();syncFrame();
-  const m=$('main'),aw=m.clientWidth-(innerWidth<760?24:48),ah=m.clientHeight-(innerWidth<760?24:48);
+  const m=$('main'),aw=m.offsetWidth-(innerWidth<760?24:48),ah=m.offsetHeight-(innerWidth<760?24:48);
   let w=aw,h=w/S.ratio;if(h>ah){h=ah;w=h*S.ratio}
+  w*=S.vz;h*=S.vz;
   cv.style.width=Math.max(w,50)+'px';cv.style.height=Math.max(h,50)+'px';
 }
 function hit(e){
@@ -251,10 +263,12 @@ function hit(e){
   return rects().findIndex(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h);
 }
 const mk=img=>({img,z:1,ox:0,oy:0});
+const srcOf=o=>{const c=o.cr||[0,0,1,1],i=o.img;return[c[0]*i.naturalWidth,c[1]*i.naturalHeight,c[2]*i.naturalWidth,c[3]*i.naturalHeight]};
 
 /* pointer */
 let drag=null;
 cv.addEventListener('pointerdown',e=>{
+  if(e.button===1||S.space){const m=$('main');drag={pan:1,x:e.clientX,y:e.clientY,sl:m.scrollLeft,st:m.scrollTop};cv.setPointerCapture(e.pointerId);e.preventDefault();return}
   if(S.mode==='free')return freeDown(e);
   if(textDown(e))return;
   if(frameDown(e))return;
@@ -263,6 +277,7 @@ cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);draw();
 });
 cv.addEventListener('pointermove',e=>{
+  if(drag&&drag.pan){const m=$('main');m.scrollLeft=drag.sl-(e.clientX-drag.x);m.scrollTop=drag.st-(e.clientY-drag.y);return}
   if(S.mode==='free'||(drag&&drag.l))return freeMove(e);
   if(drag&&drag.fm)return frameMove(e);
   if(!drag||drag.swap)return;
@@ -272,8 +287,9 @@ cv.addEventListener('pointermove',e=>{
   drag.x=e.clientX;drag.y=e.clientY;draw();
 });
 cv.addEventListener('pointerup',e=>{
+  if(drag&&drag.pan){drag=null;return}
   if(drag&&drag.fm){frameUp();return}
-  if(S.mode==='free'||(drag&&drag.l)){drag=null;return}
+  if(S.mode==='free'||(drag&&drag.l)){drag=null;S.snapLines=[];draw();return}
   if(drag&&drag.swap){
     const j=hit(e);
     if(j>=0&&j!==drag.i){[S.cells[drag.i],S.cells[j]]=[S.cells[j],S.cells[drag.i]];S.sel=j}
@@ -281,7 +297,13 @@ cv.addEventListener('pointerup',e=>{
   drag=null;draw();
 });
 cv.addEventListener('wheel',e=>{
-  if(S.mode==='free')return;
+  if(e.ctrlKey||e.metaKey)return;
+  {
+    const[px,py]=pos(e);let i=hitLayer(px,py,S.mode!=='free');
+    if(i<0&&S.mode==='free')i=S.ls;
+    if(i>=0){e.preventDefault();S.ls=i;scaleLayer(S.layers[i],Math.exp(-e.deltaY*.0015));syncFree();draw();return}
+    if(S.mode==='free')return;
+  }
   const i=hit(e);if(i<0||!S.cells[i])return;
   e.preventDefault();S.sel=i;
   const c=S.cells[i];c.z=Math.max(.2,Math.min(5,c.z*Math.exp(-e.deltaY*.001)));draw();
@@ -378,12 +400,12 @@ $('#rad').oninput=e=>{S.rad=+e.target.value;draw()};
 $('#bg').oninput=e=>{S.bg=e.target.value;draw()};
 $('#zoom').oninput=e=>{const c=S.cells[S.sel];if(c){c.z=+e.target.value;draw()}};
 $('#del').onclick=()=>{S.cells[S.sel]=null;draw()};
-$('#fitbtn').onclick=()=>{const c=S.cells[S.sel],r=rects()[S.sel];if(!c)return;const a=r.w/c.img.naturalWidth,b=r.h/c.img.naturalHeight;c.z=Math.min(a,b)/Math.max(a,b);c.ox=c.oy=0;draw()};
+$('#fitbtn').onclick=()=>{const c=S.cells[S.sel],r=rects()[S.sel];if(!c)return;const[,,sw,sh]=srcOf(c),a=r.w/sw,b=r.h/sh;c.z=Math.min(a,b)/Math.max(a,b);c.ox=c.oy=0;draw()};
 $('#reset').onclick=()=>{const c=S.cells[S.sel];if(c){c.z=1;c.ox=c.oy=0;draw()}};
 
 function autoW(){
   let k=1;
-  if(S.mode==='free')S.layers.forEach(l=>{if(l.t==='i')k=Math.max(k,l.img.naturalWidth/l.w)});else rects().forEach((r,i)=>{const c=S.cells[i];if(c){k=Math.max(k,1/(Math.max(r.w/c.img.naturalWidth,r.h/c.img.naturalHeight)*c.z))}});
+  if(S.mode==='free')S.layers.forEach(l=>{if(l.t==='i')k=Math.max(k,srcOf(l)[2]/l.w)});else rects().forEach((r,i)=>{const c=S.cells[i];if(c){k=Math.max(k,1/(Math.max(r.w/srcOf(c)[2],r.h/srcOf(c)[3])*c.z))}});
   if(S.bgImg)k=Math.max(k,1/Math.max(BASE/S.bgImg.naturalWidth,BASE/S.ratio/S.bgImg.naturalHeight));
   return Math.round(BASE*k);
 }
@@ -448,7 +470,7 @@ function drawFree(exp,only){
     if(l.t==='i'){
       if(l.sh){ctx.shadowColor='rgba(0,0,0,.38)';ctx.shadowBlur=26*k;ctx.shadowOffsetY=8*k}
       if(l.b>0){ctx.fillStyle='#fff';ctx.fillRect(-w/2-l.b,-h/2-l.b,w+2*l.b,h+2*l.b);ctx.shadowColor='transparent'}
-      ctx.drawImage(l.img,-w/2,-h/2,w,h);
+      {const[sx,sy,sw,sh]=srcOf(l);ctx.drawImage(l.img,sx,sy,sw,sh,-w/2,-h/2,w,h)}
     }else{
       ctx.font=fontStr(l);ctx.fillStyle=l.c;ctx.textAlign='center';ctx.textBaseline='middle';
       const ls=l.text.split('\n');
@@ -502,11 +524,13 @@ function textDown(e){
 function freeMove(e){
   if(!drag)return;
   const[px,py]=pos(e),L=drag.l;
-  if(drag.m==='mv'){L.x=drag.x+px-drag.px;L.y=drag.y+py-drag.py}
+  S.alt=e.altKey;
+  if(drag.m==='mv'){L.x=drag.x+px-drag.px;L.y=drag.y+py-drag.py;if(S.snap&&!S.alt)snapLayer(L);else S.snapLines=[]}
   else if(drag.m==='sc'){
     const f=Math.max(.05,Math.hypot(px-L.x,py-L.y)/drag.d0);
-    if(L.t==='i'){L.w=drag.w*f;L.h=drag.h*f}else{L.size=Math.max(8,drag.size*f);$('#tsize').value=Math.min(400,L.size)}
-  }else L.r=Math.atan2(py-L.y,px-L.x)+Math.PI/2;
+    if(L.t==='i'){L.w=drag.w*f;L.h=drag.h*f}else{L.size=Math.max(8,drag.size*f);$('#tsize').value=Math.min(800,L.size)}
+    if(L.t==='i')$('#izoom').value=Math.min(300,L.w/BASE*100);
+  }else{let a=Math.atan2(py-L.y,px-L.x)+Math.PI/2;const q=Math.PI/4,n=Math.round(a/q)*q;if(S.snap&&!S.alt&&Math.abs(a-n)<.07)a=n;L.r=a}
   draw();
 }
 function syncFree(){
@@ -523,10 +547,10 @@ function syncFree(){
   $('#props-text').hidden=!(l&&l.t==='x');$('#props-img').hidden=!(l&&l.t==='i');
   if(l&&l.t==='x'){
     if($('#ttext').value!==l.text)$('#ttext').value=l.text;
-    $('#tfont').value=l.font;$('#tsize').value=Math.min(400,l.size);$('#tcolor').value=l.c;
+    $('#tfont').value=l.font;$('#tsize').value=Math.min(800,l.size);$('#tcolor').value=l.c;
     $('#tb').classList.toggle('on',!!l.bo);$('#ti').classList.toggle('on',!!l.it);
   }
-  if(l&&l.t==='i'){$('#ib').value=l.b;$('#ish').checked=l.sh}
+  if(l&&l.t==='i'){$('#ib').value=l.b;$('#ish').checked=l.sh;$('#izoom').value=Math.min(300,l.w/BASE*100)}
 }
 function delLayer(){if(S.ls>=0){S.layers.splice(S.ls,1);S.ls=-1;syncFree();draw()}}
 function setMode(m){
@@ -577,12 +601,11 @@ addEventListener('keydown',e=>{if(e.key==='Delete'&&cur()&&!/INPUT|TEXTAREA|SELE
 /* ===== свой шаблон: рамки и направляющие ===== */
 const refW=()=>S.paper?(S.ratio>1?PAPER[S.paper][1]:PAPER[S.paper][0]):BASE;
 const editing=()=>S.layout===-1&&S.edit&&S.mode==='grid';
-function snapv(v,d){
-  if(!S.snap)return v;
-  const lim=d==='v'?BASE:BASE/S.ratio,c=[0,lim];
-  S.guides.forEach(g=>{if(g.d===d)c.push(g.f*lim)});
-  S.custom.forEach((f,i)=>{if(i===S.sel)return;const a=d==='v'?f[0]:f[1],b=d==='v'?f[2]:f[3];c.push(a*lim,(a+b)*lim)});
-  let best=v,bd=14;c.forEach(t=>{const q=Math.abs(t-v);if(q<bd){bd=q;best=t}});
+function snapv(v,d,quiet){
+  if(!S.snap||S.alt)return v;
+  const T=snapT();let best=v,bd=T;
+  targets(d,null,S.sel).forEach(t=>{const q=Math.abs(t-v);if(q<bd){bd=q;best=t}});
+  if(!quiet&&best!==v)S.snapLines.push({d,v:best});
   return best;
 }
 function frameDown(e){
@@ -600,12 +623,15 @@ function frameDown(e){
 }
 function frameMove(e){
   const[px,py]=pos(e),H=BASE/S.ratio,d=drag,f=S.custom[d.i];if(!f)return;
+  S.alt=e.altKey;S.snapLines=[];
   let x0=d.r.x,y0=d.r.y,x1=x0+d.r.w,y1=y0+d.r.h;
   const pick=(a,b)=>a===0?b:b===0?a:(Math.abs(a)<=Math.abs(b)?a:b);
   if(d.fm==='mv'){
     const dx=px-d.px,dy=py-d.py;
-    const sx=pick(snapv(x0+dx,'v')-(x0+dx),snapv(x1+dx,'v')-(x1+dx));
-    const sy=pick(snapv(y0+dy,'h')-(y0+dy),snapv(y1+dy,'h')-(y1+dy));
+    const ax=snapv(x0+dx,'v',1)-(x0+dx),bx=snapv(x1+dx,'v',1)-(x1+dx),sx=pick(ax,bx);
+    const ay=snapv(y0+dy,'h',1)-(y0+dy),by=snapv(y1+dy,'h',1)-(y1+dy),sy=pick(ay,by);
+    if(sx!==0)S.snapLines.push({d:'v',v:(sx===ax?x0+dx:x1+dx)+sx});
+    if(sy!==0)S.snapLines.push({d:'h',v:(sy===ay?y0+dy:y1+dy)+sy});
     x0+=dx+sx;x1+=dx+sx;y0+=dy+sy;y1+=dy+sy;
   }else{
     const sx=snapv(px,'v'),sy=snapv(py,'h'),k=d.fm;
@@ -617,7 +643,7 @@ function frameMove(e){
   syncFrame();draw();
 }
 function frameUp(){
-  const d=drag;drag=null;
+  const d=drag;drag=null;S.snapLines=[];
   if(d.fm==='new'){const f=S.custom[d.i];if(f&&(f[2]*BASE<30||f[3]*BASE/S.ratio<30)){S.custom.splice(d.i,1);S.sel=S.custom.length-1}}
   syncFrame();draw();
 }
@@ -653,7 +679,14 @@ function drawFrames(){
   if(r){ctx.setLineDash([]);ctx.fillStyle='#5b8cff';[[r.x,r.y],[r.x+r.w,r.y],[r.x,r.y+r.h],[r.x+r.w,r.y+r.h]].forEach(q=>ctx.fillRect(q[0]-11,q[1]-11,22,22))}
   ctx.restore();
 }
-function drawOverlay(){drawGuides();drawUG();drawFrames()}
+function drawSnap(){
+  if(!S.snapLines.length)return;
+  const H=W/S.ratio;
+  ctx.save();ctx.lineWidth=2;ctx.setLineDash([]);ctx.strokeStyle='#ff3d9a';
+  S.snapLines.forEach(g=>{ctx.beginPath();if(g.d==='v'){ctx.moveTo(g.v,0);ctx.lineTo(g.v,H)}else{ctx.moveTo(0,g.v);ctx.lineTo(W,g.v)}ctx.stroke()});
+  ctx.restore();
+}
+function drawOverlay(){drawGuides();drawUG();drawFrames();drawSnap()}
 function delFrame(){const i=S.sel;if(!S.custom[i])return;S.custom.splice(i,1);S.cells.splice(i,1);S.sel=Math.min(i,S.custom.length-1);syncFrame();draw()}
 ['fx','fy','fw','fh'].forEach(id=>$('#'+id).oninput=()=>{
   const f=S.custom[S.sel];if(!f)return;
@@ -697,6 +730,107 @@ $('#tload').onchange=e=>{
   }).catch(()=>alert('Не удалось прочитать шаблон: нужен файл collage-template.json'));
 };
 addEventListener('keydown',e=>{if(e.key==='Delete'&&editing()&&!cur()&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))delFrame()});
+
+/* ===== прилипание, масштаб колесом, масштаб вида, кадрирование ===== */
+function bbox(l){
+  const[w,h]=dim(l),b=l.b||0,w2=w/2+b,h2=h/2+b,c=Math.cos(l.r),s=Math.sin(l.r),xs=[],ys=[];
+  [[-w2,-h2],[w2,-h2],[w2,h2],[-w2,h2]].forEach(([a,d])=>{xs.push(l.x+a*c-d*s);ys.push(l.y+a*s+d*c)});
+  return{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};
+}
+const snapT=()=>8*cv.width/cv.getBoundingClientRect().width;
+function targets(d,skipL,skipF){
+  const lim=d==='v'?BASE:BASE/S.ratio,t=[0,lim/2,lim];
+  S.guides.forEach(g=>{if(g.d===d)t.push(g.f*lim)});
+  const G=GUIDES[S.paper];
+  if(G&&S.showGuides&&S.ratio>1){const k=BASE/PAPER[S.paper][1];t.push(G.m*k,lim-G.m*k);if(d==='v')t.push(G.fold*k)}
+  if(S.mode==='grid')rects().forEach((r,i)=>{if(i===skipF)return;if(d==='v')t.push(r.x,r.x+r.w/2,r.x+r.w);else t.push(r.y,r.y+r.h/2,r.y+r.h)});
+  S.layers.forEach(o=>{if(o===skipL||(S.mode==='grid'&&o.t!=='x'))return;const b=bbox(o);if(d==='v')t.push(b.x0,(b.x0+b.x1)/2,b.x1);else t.push(b.y0,(b.y0+b.y1)/2,b.y1)});
+  return t;
+}
+function snapLayer(L){
+  const bb=bbox(L),T=snapT();S.snapLines=[];
+  for(const d of['v','h']){
+    const b=d==='v'?bbox(L):bbox(L),a=d==='v'?[b.x0,(b.x0+b.x1)/2,b.x1]:[b.y0,(b.y0+b.y1)/2,b.y1];
+    let best=null;
+    targets(d,L,-1).forEach(t=>a.forEach(v=>{const dd=t-v;if(Math.abs(dd)<=T&&(best===null||Math.abs(dd)<Math.abs(best.dd)))best={dd,t}}));
+    if(best){if(d==='v')L.x+=best.dd;else L.y+=best.dd;S.snapLines.push({d,v:best.t})}
+  }
+}
+function scaleLayer(L,f){
+  if(L.t==='i'){const nw=Math.max(BASE*.03,Math.min(BASE*6,L.w*f)),g=nw/L.w;L.w*=g;L.h*=g;$('#izoom').value=Math.min(300,L.w/BASE*100)}
+  else{L.size=Math.max(8,Math.min(800,L.size*f));$('#tsize').value=Math.min(800,L.size)}
+}
+$('#izoom').oninput=e=>{const l=cur();if(l&&l.t==='i'){const nw=+e.target.value/100*BASE,g=nw/l.w;l.w*=g;l.h*=g;draw()}};
+/* масштаб всего вида */
+function setView(z,cx,cy){
+  z=Math.max(.25,Math.min(4,z));
+  const m=$('main'),b=cv.getBoundingClientRect(),fx=cx==null?.5:(cx-b.left)/b.width,fy=cy==null?.5:(cy-b.top)/b.height;
+  const px=cx==null?b.left+b.width/2:cx,py=cy==null?b.top+b.height/2:cy;
+  S.vz=z;fit();
+  const n=cv.getBoundingClientRect();
+  m.scrollLeft+=n.left+fx*n.width-px;m.scrollTop+=n.top+fy*n.height-py;
+  $('#vz').value=Math.round(z*100);$('#vzv').textContent=Math.round(z*100)+'%';
+}
+$('#vz').oninput=e=>setView(+e.target.value/100);
+$('#vzfit').onclick=()=>setView(1);
+$('main').addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setView(S.vz*Math.exp(-e.deltaY*.002),e.clientX,e.clientY)}},{passive:false});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)){S.space=true;e.preventDefault()}});
+addEventListener('keyup',e=>{if(e.code==='Space')S.space=false});
+/* кадрирование */
+let CR=null;
+function openCrop(o){
+  if(!o||!o.img)return;
+  const img=o.img,cc=$('#cc'),sc=Math.min(Math.min(innerWidth-80,720)/img.naturalWidth,innerHeight*.55/img.naturalHeight,1);
+  cc.width=Math.max(50,Math.round(img.naturalWidth*sc));cc.height=Math.max(50,Math.round(img.naturalHeight*sc));
+  CR={o,img,cr:(o.cr||[0,0,1,1]).slice(),d:null};
+  $('#cropdlg').showModal();drawCrop();
+}
+function drawCrop(){
+  const cc=$('#cc'),g=cc.getContext('2d'),cr=CR.cr,w=cc.width,h=cc.height;
+  g.clearRect(0,0,w,h);g.drawImage(CR.img,0,0,w,h);
+  const x=cr[0]*w,y=cr[1]*h,cw=cr[2]*w,ch=cr[3]*h;
+  g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,w,y);g.fillRect(0,y+ch,w,h-y-ch);g.fillRect(0,y,x,ch);g.fillRect(x+cw,y,w-x-cw,ch);
+  g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(x,y,cw,ch);
+  g.fillStyle='#5b8cff';[[x,y],[x+cw,y],[x,y+ch],[x+cw,y+ch]].forEach(p=>g.fillRect(p[0]-7,p[1]-7,14,14));
+}
+const ccEl=$('#cc'),cpos=e=>{const b=ccEl.getBoundingClientRect();return[(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]};
+ccEl.addEventListener('pointerdown',e=>{
+  if(!CR)return;
+  const[u,v]=cpos(e),c=CR.cr,b=ccEl.getBoundingClientRect(),tu=18/b.width,tv=18/b.height;
+  let k=null;
+  for(const[n,px,py]of[['nw',c[0],c[1]],['ne',c[0]+c[2],c[1]],['sw',c[0],c[1]+c[3]],['se',c[0]+c[2],c[1]+c[3]]])
+    if(Math.abs(u-px)<tu&&Math.abs(v-py)<tv){k=n;break}
+  if(!k&&u>=c[0]&&u<=c[0]+c[2]&&v>=c[1]&&v<=c[1]+c[3])k='mv';
+  if(!k)return;
+  CR.d={k,u,v,c:c.slice()};ccEl.setPointerCapture(e.pointerId);
+});
+ccEl.addEventListener('pointermove',e=>{
+  const d=CR&&CR.d;if(!d)return;
+  const[u,v]=cpos(e),m=.02;let x0=d.c[0],y0=d.c[1],x1=x0+d.c[2],y1=y0+d.c[3];
+  if(d.k==='mv'){
+    const dx=Math.max(-x0,Math.min(1-x1,u-d.u)),dy=Math.max(-y0,Math.min(1-y1,v-d.v));
+    x0+=dx;x1+=dx;y0+=dy;y1+=dy;
+  }else{
+    const a=Math.max(0,Math.min(1,u)),b=Math.max(0,Math.min(1,v));
+    if(d.k.includes('w'))x0=Math.min(a,x1-m);else x1=Math.max(a,x0+m);
+    if(d.k.includes('n'))y0=Math.min(b,y1-m);else y1=Math.max(b,y0+m);
+  }
+  CR.cr=[x0,y0,x1-x0,y1-y0];drawCrop();
+});
+ccEl.addEventListener('pointerup',()=>{if(CR)CR.d=null});
+$('#cropreset').onclick=()=>{if(CR){CR.cr=[0,0,1,1];drawCrop()}};
+$('#cropcancel').onclick=()=>$('#cropdlg').close();
+$('#cropok').onclick=()=>{
+  if(!CR)return;
+  const o=CR.o,cr=CR.cr,old=o.cr||[0,0,1,1];
+  if(o.t==='i'){
+    const dx=((cr[0]+cr[2]/2)-(old[0]+old[2]/2))/old[2]*o.w,dy=((cr[1]+cr[3]/2)-(old[1]+old[3]/2))/old[3]*o.h,c=Math.cos(o.r),s=Math.sin(o.r);
+    o.x+=dx*c-dy*s;o.y+=dx*s+dy*c;o.w*=cr[2]/old[2];o.h*=cr[3]/old[3];
+  }else{o.ox=o.oy=0}
+  o.cr=cr;CR=null;$('#cropdlg').close();syncFree();draw();
+};
+$('#cropcell').onclick=()=>openCrop(S.cells[S.sel]);
+$('#cropimg').onclick=()=>{const l=cur();if(l&&l.t==='i')openCrop(l)};
 addEventListener('resize',fit);
 
 syncCells();buildLayouts();buildRatios();fit();draw();
